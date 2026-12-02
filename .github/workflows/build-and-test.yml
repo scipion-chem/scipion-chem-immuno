@@ -72,6 +72,12 @@ jobs:
         pip cache purge
         ../scipion/scipion3 installp -p . --devel
 
+    - name: Restore the NumPy version pinned by Scipion
+      working-directory: ${{ github.workspace }}
+      run: |
+        ../scipion/scipion3 python -m pip install --force-reinstall --no-deps numpy==1.26.1
+        ../scipion/scipion3 python -c "import numpy, pandas, matplotlib; print(numpy.__version__, pandas.__version__)"
+
     - name: Run tests
       working-directory: ${{ github.workspace }}/${{ vars.FOLDER_WITH_VERSION || 'immuno' }}
       run: |
