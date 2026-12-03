@@ -75,8 +75,22 @@ jobs:
     - name: Restore the NumPy version pinned by Scipion
       working-directory: ${{ github.workspace }}
       run: |
-        ../scipion/scipion3 python -m pip install --force-reinstall --no-deps numpy==1.26.1
-        ../scipion/scipion3 python -c "import numpy, pandas, matplotlib; print(numpy.__version__, pandas.__version__)"
+        cat > $RUNNER_TEMP/remove_numpy.py <<'EOF'
+        import glob
+        import os
+        import shutil
+        import sysconfig
+
+        site = sysconfig.get_paths()['purelib']
+        for pattern in ('numpy', 'numpy-*', 'numpy.libs'):
+            for path in glob.glob(os.path.join(site, pattern)):
+                shutil.rmtree(path)
+                print('removed', path)
+        EOF
+        ../scipion/scipion3 python $RUNNER_TEMP/remove_numpy.py
+        ../scipion/scipion3 python -m pip install --no-deps numpy==1.26.1
+        ../scipion/scipion3 python -m pip install --force-reinstall --no-deps h5py
+        ../scipion/scipion3 python -c "import numpy, scipy, pandas, matplotlib, h5py; print('numpy', numpy.__version__, 'scipy', scipy.__version__, 'pandas', pandas.__version__, 'h5py', h5py.__version__)"
 
     - name: Diagnose test discovery
       working-directory: ${{ github.workspace }}
