@@ -14,6 +14,7 @@ Scipion framework plugin for the use of immunoinformatics tools comming from sev
 - IApred: for intrinsic antigenicity
 - NetCleave: for C-terminal proteasomal cleavage
 - StackGlyEmbed: for N-linked glycosylation sequons
+- ImmuneBuilder: for structure prediction of antibodies, nanobodies and TCRs
 - Epitope construct assembly: for building a multi-epitope construct from
   already selected candidates
 - LANL/CATNAP: for cross-referencing epitope candidates against known broadly neutralizing antibodies
@@ -83,7 +84,7 @@ the plugin installation or on demand:
 
 .. code-block::
 
-            scipion3 installb ScanNet DiscoTope TMbed epidope IApred NetCleave StackGlyEmbed
+            scipion3 installb ScanNet DiscoTope TMbed epidope IApred NetCleave StackGlyEmbed ImmuneBuilder
 
 - SignalP-6.0:
 This one cannot be installed automatically. DTU Health Tech does not allow

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scipion_chem_immuno"
+version = "3.0.0"
+dynamic = ["dependencies"]
+
+authors = [
+    {name = "Daniel Del Hoyo Gomez", email = "scipion@cnb.csic.es"},
+]
+
+description = "Scipion framework plugin for the use of immunoinformatics"
+readme = "README.rst"
+requires-python = ">=3.8"
+keywords = ["scipion", "epitope", "b-cell", "immunology"]
+
+[project.urls]
+Homepage = "https://github.com/scipion-chem/scipion-chem-immuno"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["immuno*"]
+
+[tool.setuptools.package-data]
+immuno = ["protocols.conf", "immuno_logo.png", "scripts/*.py"]
+
+[project.entry-points."pyworkflow.plugin"]
+immuno = "immuno"
