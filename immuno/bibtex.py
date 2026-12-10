@@ -24,7 +24,7 @@
 # *  e-mail address 'scipion@cnb.csic.es'
 # *
 # **************************************************************************
-_bibtexStr = """
+"""
 @article{Collatz2021,
   title = {EpiDope: a deep neural network for linear B-cell epitope prediction},
   author = {Collatz, Maximilian and Mock, Florian and Barth, Emanuel and H{\\"o}lzer, Martin and Sachse, Konrad and Marz, Manja},
@@ -114,5 +114,16 @@ _bibtexStr = """
   pages = {1023--1025},
   year = {2022},
   doi = {10.1038/s41587-021-01156-3}
+}
+@article{Abanades2023,
+  author = {Abanades, Brennan and Wong, Wing Ki and Boyles, Fergus and Georges, Guy and Bujotzek, Alexander and Deane, Charlotte M.},
+  doi = {10.1038/s42003-023-04927-7},
+  issn = {2399-3642},
+  journal = {Communications Biology},
+  number = {1},
+  pages = {575},
+  title = {ImmuneBuilder: Deep-Learning models for predicting the structures of immune proteins},
+  volume = {6},
+  year = {2023}
 }
 """

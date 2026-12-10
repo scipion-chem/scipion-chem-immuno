@@ -531,3 +531,31 @@ LANLCATNAP_NOINSTALL_WARNING = (
     'LANL_AB_ALL_PATH and CATNAP_ABS_PATH in scipion.conf. Please check this '
     "plugin's README file for more details."
 )
+
+
+IMMUNEBUILDER_DIC = {
+    'name': 'ImmuneBuilder',
+    'version': '1.2',
+    'python': '3.10',
+    'home': 'IMMUNEBUILDER_HOME',
+    'activation': 'IMMUNEBUILDER_ACTIVATION_CMD',
+}
+
+IMMUNEBUILDER_URL = 'https://github.com/oxpig/ImmuneBuilder'
+
+IB_ANTIBODY, IB_NANOBODY, IB_TCR = 'Antibody', 'Nanobody', 'TCR'
+IB_PROTEIN_TYPES = [IB_ANTIBODY, IB_NANOBODY, IB_TCR]
+
+IB_PROGRAMS = {IB_ANTIBODY: 'ABodyBuilder2', IB_NANOBODY: 'NanoBodyBuilder2', IB_TCR: 'TCRBuilder2'}
+IB_CHAINS = {IB_ANTIBODY: ['H', 'L'], IB_NANOBODY: ['H'], IB_TCR: ['A', 'B']}
+IB_CHAIN_ALIASES = {'H': ('HEAVY',), 'L': ('LIGHT',), 'A': ('ALPHA',), 'B': ('BETA',)}
+
+IB_NUMBERING_SCHEMES = ['imgt', 'chothia', 'kabat', 'aho', 'wolfguy', 'martin', 'raw']
+
+IB_NOINSTALL_WARNING = (
+    "Installation could not be completed because the local ImmuneBuilder conda environment has not been "
+    "found. Run 'scipion3 installb ImmuneBuilder' to install it automatically. "
+    f"Please check this plugin's README file for more details: {IMMUNO_README_URL}"
+)
+
+IMMUNEBUILDER_FIX = ("{'Threads', str(n_threads)}", "{'Threads': str(n_threads)}")

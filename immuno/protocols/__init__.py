@@ -38,3 +38,4 @@ from .protocol_iapred import ProtIApredPrediction
 from .protocol_netcleave import ProtNetCleavePrediction
 from .protocol_stackglyembed import ProtStackGlyEmbedPrediction
 
+from .protocol_immunebuilder import ProtImmuneBuilder

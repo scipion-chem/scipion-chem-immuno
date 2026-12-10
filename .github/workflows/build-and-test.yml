@@ -72,6 +72,65 @@ jobs:
         pip cache purge
         ../scipion/scipion3 installp -p . --devel
 
+    - name: Restore the NumPy version pinned by Scipion
+      working-directory: ${{ github.workspace }}
+      run: |
+        cat > $RUNNER_TEMP/remove_numpy.py <<'EOF'
+        import glob
+        import os
+        import shutil
+        import sysconfig
+
+        site = sysconfig.get_paths()['purelib']
+        for pattern in ('numpy', 'numpy-*', 'numpy.libs'):
+            for path in glob.glob(os.path.join(site, pattern)):
+                shutil.rmtree(path)
+                print('removed', path)
+        EOF
+        ../scipion/scipion3 python $RUNNER_TEMP/remove_numpy.py
+        ../scipion/scipion3 python -m pip install --no-deps numpy==1.26.1
+        ../scipion/scipion3 python -m pip install --force-reinstall --no-deps h5py
+        ../scipion/scipion3 python -c "import numpy, scipy, pandas, matplotlib, h5py; print('numpy', numpy.__version__, 'scipy', scipy.__version__, 'pandas', pandas.__version__, 'h5py', h5py.__version__)"
+
+    - name: Diagnose test discovery
+      working-directory: ${{ github.workspace }}
+      continue-on-error: true
+      run: |
+        cat > $RUNNER_TEMP/diagnose_discovery.py <<'EOF'
+        import sys
+        import unittest
+        import traceback
+
+        sys.path.insert(0, '.')
+        try:
+            import immuno
+            print('import immuno OK:', immuno.__file__)
+        except Exception:
+            traceback.print_exc()
+
+        suite = unittest.defaultTestLoader.discover('immuno/tests', pattern='test*.py', top_level_dir='.')
+
+        def walk(s):
+            for t in s:
+                if isinstance(t, unittest.TestSuite):
+                    yield from walk(t)
+                else:
+                    yield t
+
+        tests = list(walk(suite))
+        failed = [t for t in tests if 'FailedTest' in type(t).__name__]
+        print(len(tests), 'tests found,', len(failed), 'failed imports')
+        for t in failed:
+            print('FAILED IMPORT:', t.id())
+            try:
+                getattr(t, t._testMethodName)()
+            except Exception:
+                traceback.print_exc()
+        EOF
+        ../scipion/scipion3 python $RUNNER_TEMP/diagnose_discovery.py 2>&1 | tail -80
+        echo "---- scipion3 test --grep immuno"
+        ../scipion/scipion3 test --grep immuno 2>&1 | tail -40
+
     - name: Run tests
       working-directory: ${{ github.workspace }}/${{ vars.FOLDER_WITH_VERSION || 'immuno' }}
       run: |

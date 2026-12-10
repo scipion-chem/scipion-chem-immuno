@@ -76,6 +76,9 @@ class Plugin(pwchemPlugin):
 		cls._defineEmVar(NETCLEAVE_DIC['home'], cls.getEnvName(NETCLEAVE_DIC))
 		cls._defineVar(NETCLEAVE_DIC['activation'], cls.getEnvActivationCommand(NETCLEAVE_DIC))
 
+		cls._defineEmVar(IMMUNEBUILDER_DIC['home'], cls.getEnvName(IMMUNEBUILDER_DIC))
+		cls._defineVar(IMMUNEBUILDER_DIC['activation'], cls.getEnvActivationCommand(IMMUNEBUILDER_DIC))
+
 		cls._defineEmVar(STACKGLYEMBED_DIC['home'], cls.getEnvName(STACKGLYEMBED_DIC))
 		cls._defineVar(STACKGLYEMBED_DIC['activation'], cls.getEnvActivationCommand(STACKGLYEMBED_DIC))
 		cls._defineVar(STACKGLYEMBED_DIC['esm_model_name'], STACKGLYEMBED_DEFAULT_ESM_MODEL_NAME)
@@ -98,6 +101,7 @@ class Plugin(pwchemPlugin):
 		cls.addIApredPackage(env)
 		cls.addNetCleavePackage(env)
 		cls.addStackGlyEmbedPackage(env)
+		cls.addImmuneBuilderPackage(env)
 		# SignalP-6.0: no-op, never installed automatically (academic license,
 		# not redistributable) -- see validateInstallation/README.rst.
 
@@ -648,6 +652,28 @@ class Plugin(pwchemPlugin):
 		).addPackage(env, dependencies=['conda', 'git', 'unzip'], default=default)
 
 	@classmethod
+	def addImmuneBuilderPackage(cls, env, default=True):
+		installer = InstallHelper(IMMUNEBUILDER_DIC['name'], packageHome=cls.getVar(IMMUNEBUILDER_DIC['home']),
+															packageVersion=IMMUNEBUILDER_DIC['version'])
+
+		primeCmd = ("python -c \"from ImmuneBuilder import ABodyBuilder2, NanoBodyBuilder2, TCRBuilder2; "
+								"ABodyBuilder2(); NanoBodyBuilder2(); TCRBuilder2()\"")
+		installer.getCondaEnvCommand(IMMUNEBUILDER_DIC['name'], binaryVersion=IMMUNEBUILDER_DIC['version'],
+																 pythonVersion=IMMUNEBUILDER_DIC['python']) \
+			.addCondaPackages(['openmm', 'pdbfixer'], channel='conda-forge') \
+			.addCondaPackages(['anarci'], channel='bioconda') \
+			.addCommand(f"{cls.getEnvActivationCommand(IMMUNEBUILDER_DIC)} && "
+									f"pip install ImmuneBuilder=={IMMUNEBUILDER_DIC['version']}",
+									'IMMUNEBUILDER_INSTALLED') \
+			.addCommand(f"{cls.getEnvActivationCommand(IMMUNEBUILDER_DIC)} && sed -i "
+									f"\"s/{IMMUNEBUILDER_FIX[0]}/{IMMUNEBUILDER_FIX[1]}/\" "
+									f"$CONDA_PREFIX/lib/python{IMMUNEBUILDER_DIC['python']}/site-packages/ImmuneBuilder/refine.py",
+									'IMMUNEBUILDER_REFINE_FIXED') \
+			.addCommand(f"{cls.getEnvActivationCommand(IMMUNEBUILDER_DIC)} && {primeCmd}",
+									'IMMUNEBUILDER_WEIGHTS_CACHED') \
+			.addPackage(env, dependencies=['conda'], default=default)
+
+	@classmethod
 	def addTMbedPackage(cls, env, default=True):
 		home = cls.getVar(TMBED_DIC['home'])
 		modelDir = cls.getTMbedModelDir()
@@ -778,6 +804,15 @@ class Plugin(pwchemPlugin):
 			errors.append("Activation of the TMbed conda environment failed.")
 		if errors:
 			errors.append(TMBED_NOINSTALL_WARNING)
+		return errors
+
+	@classmethod
+	def validateImmuneBuilderInstallation(cls):
+		errors = []
+		if not cls.checkCallEnv(IMMUNEBUILDER_DIC, 'import ImmuneBuilder, anarci'):
+			errors.append("Activation of the ImmuneBuilder conda environment failed, or ImmuneBuilder/ANARCI "
+										"could not be imported.")
+			errors.append(IB_NOINSTALL_WARNING)
 		return errors
 
 	@classmethod
@@ -949,6 +984,13 @@ class Plugin(pwchemPlugin):
 		activation = cls.getVar(TMBED_DIC['activation'])
 		fullProgram = f'{activation} && tmbed'
 		protocol.runJob(fullProgram, args, env=cls.getEnviron(), cwd=cwd)
+
+	@classmethod
+	def runImmuneBuilder(cls, protocol, program, args, cwd=None):
+		""" Run one of the ImmuneBuilder command line predictors (ABodyBuilder2, NanoBodyBuilder2
+		or TCRBuilder2) through its dedicated conda env. """
+		activation = cls.getVar(IMMUNEBUILDER_DIC['activation'])
+		protocol.runJob(f'{activation} && {program}', args, env=cls.getEnviron(), cwd=cwd)
 
 	# ---------------------------------- Utils functions-----------------------
 	@classmethod
