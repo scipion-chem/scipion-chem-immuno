@@ -30,7 +30,8 @@ from pyworkflow import Config
 from pyworkflow.tests import setupTestProject, BaseTest
 
 from ..protocols import ProtImmuneBuilder
-from ..utils.immunebuilder_utils import assignChains, ImmuneBuilderInputError
+from ..utils.immunebuilder_utils import (assignChains, renumberPdbConsecutively, readPdbChainSequences,
+                                         compareInputAndModel, ImmuneBuilderInputError)
 
 
 class TestImmuneBuilder(BaseTest):
@@ -78,3 +79,34 @@ class TestImmuneBuilder(BaseTest):
         with open(struct.getFileName()) as f:
             chains = {l[21] for l in f if l.startswith('ATOM')}
         self.assertEqual(chains, {'H'})
+
+    def testRenumberPdbConsecutively(self):
+        atoms = [('H', '   1', ' '), ('H', '   1', ' '), ('H', '  11', ' '), ('H', ' 111', 'A'), ('H', ' 112', ' ')]
+        pdbFile = os.path.join(self.proj.getTmpPath(), 'renumber.pdb')
+        with open(pdbFile, 'w') as f:
+            for i, (chain, num, icode) in enumerate(atoms, 1):
+                f.write(f'ATOM  {i:>5}  CA  ALA {chain}{num}{icode}   {1.0 * i:8.3f}{0.0:8.3f}{0.0:8.3f}  1.00  0.50           C\n')
+            f.write('TER    1754      ALA H 112\n')
+            f.write('CONECT    1    2\n')
+        renumberPdbConsecutively(pdbFile)
+        with open(pdbFile) as f:
+            lines = f.read().splitlines()
+        residues = [(line[22:26].strip(), line[26]) for line in lines if line.startswith('ATOM')]
+        self.assertEqual(residues, [('1', ' '), ('1', ' '), ('2', ' '), ('3', ' '), ('4', ' ')])
+        self.assertEqual(lines[-2], 'TER    1754      ALA H   4')
+        self.assertEqual(lines[-1], 'CONECT    1    2')
+
+    def testCompareInputAndModel(self):
+        inputSeqs = {'H': 'QVQLVESSVTVSSALVPR', 'L': 'DIVMTQ'}
+        modelSeqs = {'H': 'QVQLVESSVTVSS', 'L': 'DIVMTQ'}
+        report = compareInputAndModel(inputSeqs, modelSeqs)
+        self.assertEqual((report['H']['inputLength'], report['H']['modelLength']), (18, 13))
+        self.assertEqual((report['H']['nTerm'], report['H']['cTerm']), ('', 'ALVPR'))
+        self.assertEqual((report['L']['nTerm'], report['L']['cTerm']), ('', ''))
+
+    def testReadPdbChainSequences(self):
+        pdbFile = os.path.join(self.proj.getTmpPath(), 'chains.pdb')
+        with open(pdbFile, 'w') as f:
+            for i, (res, chain) in enumerate([('ALA', 'H'), ('ALA', 'H'), ('GLY', 'H'), ('SER', 'L')], 1):
+                f.write(f'ATOM  {i:>5}  CA  {res} {chain}{i:>4}    {1.0 * i:8.3f}{0.0:8.3f}{0.0:8.3f}  1.00  0.50           C\n')
+        self.assertEqual(readPdbChainSequences(pdbFile), {'H': 'AAG', 'L': 'S'})

@@ -1,6 +1,9 @@
+# -*- coding: utf-8 -*-
 # **************************************************************************
 # *
-# * Unidad de Bioinformatica of Centro Nacional de Biotecnologia, CSIC
+# * Authors:     Judith Maestro Ciria
+# *
+# * Natl. Center of Biotechnology CSIC
 # *
 # * This program is free software; you can redistribute it and/or modify
 # * it under the terms of the GNU General Public License as published by
@@ -99,3 +102,58 @@ def writeChainFasta(chainSeqs, outFile):
         for chain, seq in chainSeqs.items():
             f.write(f'>{chain}\n{seq}\n')
     return outFile
+
+
+def renumberPdbConsecutively(pdbFile):
+    """Renumber the residues of every chain as 1..N in order of appearance, clearing insertion codes."""
+    newLines, lastKey, counters, current = [], None, {}, {}
+    with open(pdbFile) as f:
+        for line in f:
+            body = line.rstrip('\n')
+            if body.startswith(('ATOM', 'HETATM', 'ANISOU', 'TER')) and len(body) >= 26:
+                chain = body[21]
+                key = (chain, body[22:27])
+                if not body.startswith('TER') and key != lastKey:
+                    counters[chain] = counters.get(chain, 0) + 1
+                    current[chain] = counters[chain]
+                    lastKey = key
+                if chain in current:
+                    insertionCode = ' ' if len(body) > 26 else ''
+                    body = f'{body[:22]}{current[chain]:>4}{insertionCode}{body[27:]}'
+            newLines.append(body + '\n')
+    with open(pdbFile, 'w') as f:
+        f.writelines(newLines)
+    return pdbFile
+
+
+THREE_TO_ONE = {'ALA': 'A', 'ARG': 'R', 'ASN': 'N', 'ASP': 'D', 'CYS': 'C', 'GLN': 'Q', 'GLU': 'E', 'GLY': 'G',
+                'HIS': 'H', 'ILE': 'I', 'LEU': 'L', 'LYS': 'K', 'MET': 'M', 'PHE': 'F', 'PRO': 'P', 'SER': 'S',
+                'THR': 'T', 'TRP': 'W', 'TYR': 'Y', 'VAL': 'V'}
+
+
+def readPdbChainSequences(pdbFile):
+    """Return {chainId: one-letter sequence} of the residues present in a PDB file."""
+    sequences, seen = {}, set()
+    with open(pdbFile) as f:
+        for line in f:
+            if line.startswith('ATOM'):
+                key = (line[21], line[22:27])
+                if key not in seen:
+                    seen.add(key)
+                    sequences[line[21]] = sequences.get(line[21], '') + THREE_TO_ONE.get(line[17:20], 'X')
+    return sequences
+
+
+def compareInputAndModel(inputSeqs, modelSeqs):
+    """For each input chain, report the input and modelled lengths and the residues left out at each end."""
+    report = {}
+    for chain, inputSeq in inputSeqs.items():
+        modelSeq = modelSeqs.get(chain, '')
+        start = inputSeq.find(modelSeq) if modelSeq else -1
+        info = {'inputLength': len(inputSeq), 'modelLength': len(modelSeq), 'contiguous': start >= 0,
+                'nTerm': '', 'cTerm': ''}
+        if start >= 0:
+            info['nTerm'] = inputSeq[:start]
+            info['cTerm'] = inputSeq[start + len(modelSeq):]
+        report[chain] = info
+    return report

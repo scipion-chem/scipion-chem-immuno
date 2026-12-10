@@ -40,7 +40,8 @@ from immuno import Plugin as immunoPlugin
 from ..constants import (IB_PROTEIN_TYPES, IB_PROGRAMS, IB_CHAINS, IB_NUMBERING_SCHEMES, IB_ANTIBODY, IB_NANOBODY,
                          IB_TCR)
 from ..utils.immunebuilder_utils import (readFastaRecords, assignChains, checkSequences, writeChainFasta,
-                                         ImmuneBuilderInputError)
+                                         renumberPdbConsecutively, readPdbChainSequences,
+                                         compareInputAndModel, ImmuneBuilderInputError)
 
 
 class ProtImmuneBuilder(EMProtocol):
@@ -68,7 +69,9 @@ class ProtImmuneBuilder(EMProtocol):
       the chain letter (e.g. ">H", ">L") or contains heavy/light/alpha/beta. If the identifiers do not say
       which chain is which, the records are taken in the order listed above (H then L; A then B).
     - **Numbering scheme** (Antibody and Nanobody only): scheme used to number the residues of the output
-      structure (imgt, chothia, kabat, aho, wolfguy, martin or raw).
+      structure (imgt, chothia, kabat, aho, wolfguy, martin or raw). With imgt, chothia, kabat, aho, wolfguy
+      and martin the numbering can skip positions and use insertion letters, which viewers such as PyMOL show
+      as gaps in the sequence. With raw the residues are renumbered 1..N without gaps.
     - **Original weights** (TCR only): use the original TCRBuilder2 weights instead of TCRBuilder2+.
     - **Check for strained bonds**: verify the refined side chains and re-refine them if a strained bond is
       found. Disabling it is faster but may rarely leave unphysical side chains.
@@ -85,7 +88,8 @@ class ProtImmuneBuilder(EMProtocol):
     -------
     - **outputAtomStruct**: the top-ranked, refined structure (PDB) with the error estimate stored as B-factor.
     - In the extra folder: the four unrefined models (rank0 to rank3) and the per-residue error estimates
-      (error_estimates.npy). The summary reports the mean, minimum and maximum estimated error.
+      (error_estimates.npy). The summary reports the mean, minimum and maximum estimated error, and, per chain,
+      the input and modelled lengths and the residues left out.
     - The viewer opens the model in PyMOL coloured by B-factor (blue = low error, red = high error).
 
     Interpretation
@@ -96,6 +100,8 @@ class ProtImmuneBuilder(EMProtocol):
 
     Practical Recommendations
     -------------------------
+    - ImmuneBuilder uses ANARCI to trim and number the sequences, so residues outside the variable domain
+      (tags, protease sites, linkers, constant regions) are not modelled. The summary reports them.
     - Provide only the variable domain (Fv / VHH / V-alpha and V-beta); constant domains are not needed.
     - Sequences must be human or mouse in origin: ANARCI, used for the numbering, only accepts those species.
     - The prediction is fast and runs on CPU, so no GPU is required.
@@ -166,6 +172,11 @@ class ProtImmuneBuilder(EMProtocol):
 
         immunoPlugin.runImmuneBuilder(self, IB_PROGRAMS[proteinType], args)
 
+        if proteinType != IB_TCR and IB_NUMBERING_SCHEMES[self.numbering.get()] == 'raw':
+            for fileName in sorted(os.listdir(outDir)):
+                if fileName.endswith('.pdb'):
+                    renumberPdbConsecutively(os.path.join(outDir, fileName))
+
     def createOutputStep(self):
         modelsDir = self._getExtraPath('models')
         refinedFile = self.getModelFile()
@@ -186,9 +197,10 @@ class ProtImmuneBuilder(EMProtocol):
             if stats:
                 summary.append('Estimated error (B-factor, A) of the top-ranked model:')
                 summary.append(f'Mean: {stats["mean"]:.2f}   Min: {stats["min"]:.2f}   Max: {stats["max"]:.2f}')
-                summary.append(f'Mean error estimate (error_estimates.npy, sqrt of mean squared error): '
-                               f'{stats["npyMean"]:.2f}' if 'npyMean' in stats else '')
-                summary = [line for line in summary if line]
+                if 'npyMean' in stats:
+                    summary.append(f'Mean error estimate (error_estimates.npy, sqrt of mean squared error): '
+                                   f'{stats["npyMean"]:.2f}')
+            summary += self._getTrimmingSummary()
         return summary
 
     def _methods(self):
@@ -231,6 +243,35 @@ class ProtImmuneBuilder(EMProtocol):
             import numpy as np
             stats['npyMean'] = float(np.sqrt(np.load(npyFile)).mean())
         return stats
+
+    def _getTrimmingSummary(self):
+        inputFile = self._getExtraPath('input.fasta')
+        if not os.path.isfile(inputFile) or not os.path.isfile(self.getModelFile()):
+            return []
+        inputSeqs = {header: seq for header, seq in readFastaRecords(os.path.abspath(inputFile))}
+        report = compareInputAndModel(inputSeqs, readPdbChainSequences(self.getModelFile()))
+
+        lines = ['', 'ImmuneBuilder uses ANARCI for trimming and numbering the input sequences: only the residues '
+                     'recognised as part of the variable domain are modelled.']
+        differs = False
+        for chain, info in report.items():
+            line = f'Chain {chain}: input sequence {info["inputLength"]} aa, structure {info["modelLength"]} aa'
+            if info['inputLength'] != info['modelLength']:
+                differs = True
+                if info['contiguous']:
+                    parts = []
+                    if info['nTerm']:
+                        parts.append(f'{len(info["nTerm"])} aa at the N-terminus ({info["nTerm"]})')
+                    if info['cTerm']:
+                        parts.append(f'{len(info["cTerm"])} aa at the C-terminus ({info["cTerm"]})')
+                    line += f' -> not modelled: {" and ".join(parts)}'
+                else:
+                    line += ' -> the modelled residues are not a contiguous part of the input'
+            lines.append(line)
+        if differs:
+            lines.append('WARNING: the input sequence length differs from the length of the sequence in the '
+                         'output structure.')
+        return lines
 
     def _getChainSequences(self):
         records = readFastaRecords(os.path.abspath(self.inputFasta.get()))
