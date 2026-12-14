@@ -43,6 +43,8 @@ from ..utils.immunebuilder_utils import (readFastaRecords, assignChains, checkSe
                                          renumberPdbConsecutively, readPdbChainSequences,
                                          compareInputAndModel, ImmuneBuilderInputError)
 
+INPUT_FASTA = 'input.fasta'
+
 
 class ProtImmuneBuilder(EMProtocol):
     """
@@ -155,30 +157,36 @@ class ProtImmuneBuilder(EMProtocol):
 
     def prepareInputStep(self):
         chainSeqs = self._getChainSequences()
-        writeChainFasta(chainSeqs, self._getExtraPath('input.fasta'))
+        writeChainFasta(chainSeqs, self._getExtraPath(INPUT_FASTA))
 
     def runImmuneBuilderStep(self):
         proteinType = self._getProteinType()
-        fastaFile = os.path.abspath(self._getExtraPath('input.fasta'))
         outDir = os.path.abspath(self._getExtraPath('models'))
+        immunoPlugin.runImmuneBuilder(self, IB_PROGRAMS[proteinType], self._getBuilderArgs(outDir))
+        if proteinType != IB_TCR and self._getNumberingScheme() == 'raw':
+            self._renumberModels(outDir)
 
-        args = f'-f {fastaFile} -o {outDir} --to_directory --n_threads {self.numberOfThreads.get()}'
-        if proteinType != IB_TCR:
-            args += f' -n {IB_NUMBERING_SCHEMES[self.numbering.get()]}'
+    def _getNumberingScheme(self):
+        return IB_NUMBERING_SCHEMES[self.numbering.get()]
+
+    def _getBuilderArgs(self, outDir):
+        fastaFile = os.path.abspath(self._getExtraPath(INPUT_FASTA))
+        args = [f'-f {fastaFile}', f'-o {outDir}', '--to_directory', f'--n_threads {self.numberOfThreads.get()}']
+        if self._getProteinType() != IB_TCR:
+            args.append(f'-n {self._getNumberingScheme()}')
         elif self.originalWeights.get():
-            args += ' --original_weights'
+            args.append('--original_weights')
         if not self.strainCheck.get():
-            args += ' --no_sidechain_bond_check'
+            args.append('--no_sidechain_bond_check')
+        return ' '.join(args)
 
-        immunoPlugin.runImmuneBuilder(self, IB_PROGRAMS[proteinType], args)
-
-        if proteinType != IB_TCR and IB_NUMBERING_SCHEMES[self.numbering.get()] == 'raw':
-            for fileName in sorted(os.listdir(outDir)):
-                if fileName.endswith('.pdb'):
-                    renumberPdbConsecutively(os.path.join(outDir, fileName))
+    @staticmethod
+    def _renumberModels(outDir):
+        for fileName in sorted(os.listdir(outDir)):
+            if fileName.endswith('.pdb'):
+                renumberPdbConsecutively(os.path.join(outDir, fileName))
 
     def createOutputStep(self):
-        modelsDir = self._getExtraPath('models')
         refinedFile = self.getModelFile()
         if not os.path.isfile(refinedFile):
             raise FileNotFoundError(f'ImmuneBuilder did not generate the refined model {refinedFile}.')
@@ -245,33 +253,30 @@ class ProtImmuneBuilder(EMProtocol):
         return stats
 
     def _getTrimmingSummary(self):
-        inputFile = self._getExtraPath('input.fasta')
+        inputFile = self._getExtraPath(INPUT_FASTA)
         if not os.path.isfile(inputFile) or not os.path.isfile(self.getModelFile()):
             return []
-        inputSeqs = {header: seq for header, seq in readFastaRecords(os.path.abspath(inputFile))}
+        inputSeqs = dict(readFastaRecords(os.path.abspath(inputFile)))
         report = compareInputAndModel(inputSeqs, readPdbChainSequences(self.getModelFile()))
 
         lines = ['', 'ImmuneBuilder uses ANARCI for trimming and numbering the input sequences: only the residues '
                      'recognised as part of the variable domain are modelled.']
-        differs = False
-        for chain, info in report.items():
-            line = f'Chain {chain}: input sequence {info["inputLength"]} aa, structure {info["modelLength"]} aa'
-            if info['inputLength'] != info['modelLength']:
-                differs = True
-                if info['contiguous']:
-                    parts = []
-                    if info['nTerm']:
-                        parts.append(f'{len(info["nTerm"])} aa at the N-terminus ({info["nTerm"]})')
-                    if info['cTerm']:
-                        parts.append(f'{len(info["cTerm"])} aa at the C-terminus ({info["cTerm"]})')
-                    line += f' -> not modelled: {" and ".join(parts)}'
-                else:
-                    line += ' -> the modelled residues are not a contiguous part of the input'
-            lines.append(line)
-        if differs:
+        lines += [self._getChainLine(chain, info) for chain, info in report.items()]
+        if any(info['inputLength'] != info['modelLength'] for info in report.values()):
             lines.append('WARNING: the input sequence length differs from the length of the sequence in the '
                          'output structure.')
         return lines
+
+    @staticmethod
+    def _getChainLine(chain, info):
+        line = f'Chain {chain}: input sequence {info["inputLength"]} aa, structure {info["modelLength"]} aa'
+        if info['inputLength'] == info['modelLength']:
+            return line
+        if not info['contiguous']:
+            return line + ' -> the modelled residues are not a contiguous part of the input'
+        parts = [f'{len(info[key])} aa at the {label} ({info[key]})'
+                 for key, label in (('nTerm', 'N-terminus'), ('cTerm', 'C-terminus')) if info[key]]
+        return line + f' -> not modelled: {" and ".join(parts)}'
 
     def _getChainSequences(self):
         records = readFastaRecords(os.path.abspath(self.inputFasta.get()))

@@ -55,7 +55,7 @@ def readFastaRecords(fastaFile):
     return records
 
 
-def _matchesChain(header, chain):
+def matchesChain(header, chain):
     head = header.upper()
     if head == chain or head.split('_')[-1] == chain or head.split(':')[-1] == chain:
         return True
@@ -76,7 +76,7 @@ def assignChains(records, proteinType):
     assigned, free = {}, list(records)
     for chain in chains:
         for rec in free:
-            if _matchesChain(rec[0], chain):
+            if matchesChain(rec[0], chain):
                 assigned[chain] = rec
                 free.remove(rec)
                 break

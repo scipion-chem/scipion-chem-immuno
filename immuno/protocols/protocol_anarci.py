@@ -47,6 +47,10 @@ from ..constants import (ANARCI_SCHEME_NAMES, ANARCI_SCHEMES, ANARCI_IG_ONLY_SCH
 from ..utils.anarci_utils import (loadAnarciResults, getRegionsOfDomain, getWholeDomain, getNotNumbered,
                                   DOMAIN_REGION)
 
+INPUT_FASTA = 'input.fasta'
+NUMBERING_JSON = 'anarci_numbering.json'
+IMGT_JSON = 'anarci_imgt.json'
+
 
 class ProtAnarci(EMProtocol):
     """
@@ -196,19 +200,19 @@ class ProtAnarci(EMProtocol):
 
     def prepareInputStep(self):
         records = self._getInputRecords()
-        with open(self._getExtraPath('input.fasta'), 'w') as f:
+        with open(self._getExtraPath(INPUT_FASTA), 'w') as f:
             for i, (_, seq) in enumerate(records):
                 f.write(f'>{i}\n{seq}\n')
 
     def runAnarciStep(self):
         scheme = self._getScheme()
-        self._runAnarci(scheme, 'anarci_numbering.json', hitTable=self.saveHits.get())
+        self._runAnarci(scheme, NUMBERING_JSON, hitTable=self.saveHits.get())
         if self._needsRegionScheme():
-            self._runAnarci('imgt', 'anarci_imgt.json')
+            self._runAnarci('imgt', IMGT_JSON)
 
     def createOutputStep(self):
         records = self._getInputRecords(withObjects=True)
-        results = loadAnarciResults(self._getExtraPath('anarci_numbering.json'))
+        results = loadAnarciResults(self._getExtraPath(NUMBERING_JSON))
         regionResults = self._loadRegionResults(results)
 
         outROIs = SetOfSequenceROIs(filename=self._getPath('sequenceROIs.sqlite'))
@@ -246,7 +250,7 @@ class ProtAnarci(EMProtocol):
 
     def _runAnarci(self, scheme, outName, hitTable=False):
         scriptPath = os.path.join(os.path.dirname(immuno.scripts.__file__), 'anarci_run.py')
-        args = [scriptPath, '--fasta', os.path.abspath(self._getExtraPath('input.fasta')),
+        args = [scriptPath, '--fasta', os.path.abspath(self._getExtraPath(INPUT_FASTA)),
                 '--out', os.path.abspath(self._getExtraPath(outName)), '--scheme', scheme,
                 '--allow'] + self._getAllowedChains() + \
                ['--species'] + self._getSpecies() + \
@@ -260,7 +264,7 @@ class ProtAnarci(EMProtocol):
     def _loadRegionResults(self, results):
         if not self._needsRegionScheme():
             return None
-        imgtResults = loadAnarciResults(self._getExtraPath('anarci_imgt.json'))
+        imgtResults = loadAnarciResults(self._getExtraPath(IMGT_JSON))
         matched = []
         for entry, imgtEntry in zip(results, imgtResults):
             doms = []
@@ -346,7 +350,7 @@ class ProtAnarci(EMProtocol):
         return summary
 
     def _getResultsSummary(self):
-        numFile = self._getExtraPath('anarci_numbering.json')
+        numFile = self._getExtraPath(NUMBERING_JSON)
         if not os.path.exists(numFile):
             return []
         results = loadAnarciResults(numFile)
@@ -355,17 +359,23 @@ class ProtAnarci(EMProtocol):
             if not entry['domains']:
                 lines.append(f'{entry["name"]}: no antibody or TCR variable domain found.')
             for dIdx, dom in enumerate(entry['domains']):
-                nTerm, cTerm = getNotNumbered(entry, dom)
-                chain = ANARCI_CHAIN_NAMES.get(dom['chainType'], dom['chainType'])
-                line = (f'Sequence {entry["name"]} (domain {dIdx + 1}): {chain}, {dom["species"]}, '
-                        f'E-value {dom["evalue"]:.2g}, residues {dom["seqStart"] + 1}-{dom["seqEnd"] + 1} of '
-                        f'{len(entry["sequence"])}')
-                if dom.get('vGene'):
-                    line += f', V: {dom["vGene"]}, J: {dom["jGene"]}'
-                lines.append(line)
-                if nTerm or cTerm:
-                    lines.append(f'  Not numbered: {len(nTerm)} aa at the N-terminus, {len(cTerm)} aa at the '
-                                 f'C-terminus' + (f' ({cTerm})' if cTerm and len(cTerm) <= 10 else ''))
+                lines += self._getDomainLines(entry, dIdx, dom)
+        return lines
+
+    @staticmethod
+    def _getDomainLines(entry, dIdx, dom):
+        chain = ANARCI_CHAIN_NAMES.get(dom['chainType'], dom['chainType'])
+        line = (f'Sequence {entry["name"]} (domain {dIdx + 1}): {chain}, {dom["species"]}, '
+                f'E-value {dom["evalue"]:.2g}, residues {dom["seqStart"] + 1}-{dom["seqEnd"] + 1} of '
+                f'{len(entry["sequence"])}')
+        if dom.get('vGene'):
+            line += f', V: {dom["vGene"]}, J: {dom["jGene"]}'
+        lines = [line]
+        nTerm, cTerm = getNotNumbered(entry, dom)
+        if nTerm or cTerm:
+            shown = f' ({cTerm})' if cTerm and len(cTerm) <= 10 else ''
+            lines.append(f'  Not numbered: {len(nTerm)} aa at the N-terminus, {len(cTerm)} aa at the '
+                         f'C-terminus{shown}')
         return lines
 
     def _methods(self):
