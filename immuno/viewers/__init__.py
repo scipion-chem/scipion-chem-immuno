@@ -5,3 +5,4 @@
 # **************************************************************************
 
 from .viewerStackGlyEmbed import ViewerStackGlyEmbed
+from .viewerImmuneBuilder import ViewerImmuneBuilder

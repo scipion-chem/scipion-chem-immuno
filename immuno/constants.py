@@ -531,3 +531,67 @@ LANLCATNAP_NOINSTALL_WARNING = (
     'LANL_AB_ALL_PATH and CATNAP_ABS_PATH in scipion.conf. Please check this '
     "plugin's README file for more details."
 )
+
+
+IMMUNEBUILDER_DIC = {
+    'name': 'ImmuneBuilder',
+    'version': '1.2',
+    'python': '3.10',
+    'home': 'IMMUNEBUILDER_HOME',
+    'activation': 'IMMUNEBUILDER_ACTIVATION_CMD',
+}
+
+IMMUNEBUILDER_URL = 'https://github.com/oxpig/ImmuneBuilder'
+
+IB_ANTIBODY, IB_NANOBODY, IB_TCR = 'Antibody', 'Nanobody', 'TCR'
+IB_PROTEIN_TYPES = [IB_ANTIBODY, IB_NANOBODY, IB_TCR]
+
+IB_PROGRAMS = {IB_ANTIBODY: 'ABodyBuilder2', IB_NANOBODY: 'NanoBodyBuilder2', IB_TCR: 'TCRBuilder2'}
+IB_CHAINS = {IB_ANTIBODY: ['H', 'L'], IB_NANOBODY: ['H'], IB_TCR: ['A', 'B']}
+IB_CHAIN_ALIASES = {'H': ('HEAVY',), 'L': ('LIGHT',), 'A': ('ALPHA',), 'B': ('BETA',)}
+
+IB_NUMBERING_SCHEMES = ['imgt', 'chothia', 'kabat', 'aho', 'wolfguy', 'martin', 'raw']
+
+IB_NOINSTALL_WARNING = (
+    "Installation could not be completed because the local ImmuneBuilder conda environment has not been "
+    "found. Run 'scipion3 installb ImmuneBuilder' to install it automatically. "
+    f"Please check this plugin's README file for more details: {IMMUNO_README_URL}"
+)
+
+IMMUNEBUILDER_FIX = ("{'Threads', str(n_threads)}", "{'Threads': str(n_threads)}")
+
+ANARCI_SCHEMES = {'IMGT': 'imgt', 'Chothia': 'chothia', 'Kabat': 'kabat', 'Martin': 'martin', 'AHo': 'aho',
+                  'Wolfguy': 'wolfguy'}
+ANARCI_SCHEME_NAMES = list(ANARCI_SCHEMES.keys())
+ANARCI_IG_ONLY_SCHEMES = ['chothia', 'kabat', 'martin', 'wolfguy']
+ANARCI_REGION_SCHEMES = ['imgt', 'chothia', 'kabat', 'martin']
+
+ANARCI_RESTRICT = {'All receptors': ['H', 'K', 'L', 'A', 'B', 'G', 'D'],
+                   'Immunoglobulins (ig)': ['H', 'K', 'L'],
+                   'T-cell receptors (tr)': ['A', 'B', 'G', 'D'],
+                   'Heavy chains (heavy)': ['H'],
+                   'Light chains (light)': ['K', 'L'],
+                   'Heavy (H)': ['H'], 'Kappa (K)': ['K'], 'Lambda (L)': ['L'],
+                   'TCR alpha (A)': ['A'], 'TCR beta (B)': ['B']}
+ANARCI_RESTRICT_NAMES = list(ANARCI_RESTRICT.keys())
+
+ANARCI_SPECIES = ['Human and mouse (default)', 'human', 'mouse', 'rat', 'rabbit', 'rhesus', 'pig', 'alpaca', 'cow']
+
+ANARCI_OUT_CDRS, ANARCI_OUT_ALL, ANARCI_OUT_DOMAIN = 'CDRs only', 'CDRs and frameworks', 'Whole variable domain'
+ANARCI_OUTPUTS = [ANARCI_OUT_CDRS, ANARCI_OUT_ALL, ANARCI_OUT_DOMAIN]
+
+ANARCI_CHAIN_NAMES = {'H': 'Heavy', 'K': 'Kappa light', 'L': 'Lambda light', 'A': 'TCR alpha', 'B': 'TCR beta',
+                      'G': 'TCR gamma', 'D': 'TCR delta'}
+
+ANARCI_REGION_NAMES = ['FR1', 'CDR1', 'FR2', 'CDR2', 'FR3', 'CDR3', 'FR4']
+ANARCI_IMGT_LIMITS = [(1, 26), (27, 38), (39, 55), (56, 65), (66, 104), (105, 117), (118, 128)]
+ANARCI_KABAT_H = [(1, 30), (31, 35), (36, 49), (50, 65), (66, 94), (95, 102), (103, 999)]
+ANARCI_KABAT_L = [(1, 23), (24, 34), (35, 49), (50, 56), (57, 88), (89, 97), (98, 999)]
+ANARCI_CHOTHIA_H = [(1, 25), (26, 32), (33, 51), (52, 56), (57, 94), (95, 102), (103, 999)]
+ANARCI_REGION_LIMITS = {
+    'imgt': {'H': ANARCI_IMGT_LIMITS, 'L': ANARCI_IMGT_LIMITS, 'T': ANARCI_IMGT_LIMITS},
+    'kabat': {'H': ANARCI_KABAT_H, 'L': ANARCI_KABAT_L},
+    'chothia': {'H': ANARCI_CHOTHIA_H, 'L': ANARCI_KABAT_L},
+    'martin': {'H': ANARCI_CHOTHIA_H, 'L': ANARCI_KABAT_L},
+}
+ANARCI_URL = 'https://github.com/oxpig/ANARCI'
