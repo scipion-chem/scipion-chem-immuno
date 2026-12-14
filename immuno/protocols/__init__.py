@@ -39,3 +39,5 @@ from .protocol_netcleave import ProtNetCleavePrediction
 from .protocol_stackglyembed import ProtStackGlyEmbedPrediction
 
 from .protocol_immunebuilder import ProtImmuneBuilder
+
+from .protocol_anarci import ProtAnarci

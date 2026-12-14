@@ -992,6 +992,11 @@ class Plugin(pwchemPlugin):
 		activation = cls.getVar(IMMUNEBUILDER_DIC['activation'])
 		protocol.runJob(f'{activation} && {program}', args, env=cls.getEnviron(), cwd=cwd)
 
+	@classmethod
+	def runAnarci(cls, protocol, args, cwd=None):
+		""" Run the ANARCI wrapper script inside the ImmuneBuilder conda env, which ships ANARCI and HMMER. """
+		cls.runImmuneBuilder(protocol, 'python', args, cwd=cwd)
+
 	# ---------------------------------- Utils functions-----------------------
 	@classmethod
 	def getBrowserData(cls):
