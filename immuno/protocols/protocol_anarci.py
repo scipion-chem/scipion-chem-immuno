@@ -206,9 +206,9 @@ class ProtAnarci(EMProtocol):
 
     def runAnarciStep(self):
         scheme = self._getScheme()
-        self._runAnarci(scheme, NUMBERING_JSON, hitTable=self.saveHits.get())
+        self._runAnarci(scheme, 'numbering', hitTable=self.saveHits.get())
         if self._needsRegionScheme():
-            self._runAnarci('imgt', IMGT_JSON)
+            self._runAnarci('imgt', 'imgt')
 
     def createOutputStep(self):
         records = self._getInputRecords(withObjects=True)
@@ -248,18 +248,16 @@ class ProtAnarci(EMProtocol):
         idx = self.species.get() if self.assignGermline.get() else 0
         return ['human', 'mouse'] if idx == 0 else [ANARCI_SPECIES[idx]]
 
-    def _runAnarci(self, scheme, outName, hitTable=False):
+    def _runAnarci(self, scheme, output, hitTable=False):
         scriptPath = os.path.join(os.path.dirname(immuno.scripts.__file__), 'anarci_run.py')
-        args = [scriptPath, '--fasta', os.path.abspath(self._getExtraPath(INPUT_FASTA)),
-                '--out', os.path.abspath(self._getExtraPath(outName)), '--scheme', scheme,
-                '--allow'] + self._getAllowedChains() + \
+        args = [scriptPath, '--output', output, '--scheme', scheme, '--allow'] + self._getAllowedChains() + \
                ['--species'] + self._getSpecies() + \
                ['--bit_score_threshold', str(self.bitScore.get()), '--ncpu', str(self.numberOfThreads.get())]
         if self.assignGermline.get():
             args.append('--assign_germline')
         if hitTable:
-            args += ['--hit_table', os.path.abspath(self._getExtraPath('anarci_hits.txt'))]
-        immunoPlugin.runAnarci(self, ' '.join(args))
+            args.append('--hit_table')
+        immunoPlugin.runAnarci(self, ' '.join(args), cwd=self._getExtraPath())
 
     def _loadRegionResults(self, results):
         if not self._needsRegionScheme():
